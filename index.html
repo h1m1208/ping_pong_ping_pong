@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Neon Pong FPS — Arcade Table Tennis</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@600;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Neon Pong 3D court"></canvas>
+
+      <!-- Live Match Scoreboard -->
+      <header id="scoreboard" class="scoreboard hidden" aria-live="polite">
+        <div class="score-side score-player">
+          <span class="score-label">YOU</span>
+          <span id="score-player-val" class="score-value">0</span>
+          <span id="serve-dot-player" class="serve-dot" title="Serving"></span>
+        </div>
+
+        <div class="score-center">
+          <div id="rally-badge" class="rally-badge">RALLY 0</div>
+          <div id="difficulty-tag" class="difficulty-tag">PRO</div>
+        </div>
+
+        <div class="score-side score-bot">
+          <span id="serve-dot-bot" class="serve-dot" title="Serving"></span>
+          <span id="score-bot-val" class="score-value">0</span>
+          <span id="bot-name-label" class="score-label">BOT</span>
+        </div>
+      </header>
+
+      <!-- Quick Action Bar -->
+      <div id="hud-controls" class="hud-controls hidden">
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          SFX ON
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc / P)" aria-label="Pause Game">
+          PAUSE
+        </button>
+        <button id="btn-restart" class="icon-btn" type="button" title="Restart Match (R)" aria-label="Restart Match">
+          RESET
+        </button>
+      </div>
+
+      <!-- Transient Center Banner (point callouts, serve prompts) -->
+      <div id="banner" class="banner hidden" aria-live="assertive">
+        <div id="banner-main" class="banner-main"></div>
+        <div id="banner-sub" class="banner-sub"></div>
+      </div>
+
+      <!-- Serve Prompt Pill -->
+      <div id="serve-prompt" class="serve-prompt hidden">
+        <span>CLICK OR PRESS <kbd>SPACE</kbd> TO SERVE</span>
+      </div>
+
+      <!-- Bottom Hints -->
+      <div id="controls-hint" class="controls-hint hidden">
+        MOVE: MOUSE / TOUCH &bull; SWING FASTER FOR POWER &amp; SPIN &bull; <kbd>SPACE</kbd> SERVE &bull; <kbd>P</kbd> PAUSE
+      </div>
+
+      <!-- Title / Start Overlay -->
+      <section id="menu-overlay" class="overlay">
+        <div class="menu-card">
+          <p class="eyebrow">FIRST-PERSON ARCADE TABLE TENNIS</p>
+          <h1 class="title">NEON<span>PONG</span></h1>
+
+          <div class="difficulty-picker" role="radiogroup" aria-label="Select bot difficulty">
+            <button type="button" class="diff-btn" data-difficulty="easy">
+              <span class="diff-title">ROOKIE</span>
+              <span class="diff-sub">Relaxed pace</span>
+            </button>
+            <button type="button" class="diff-btn active" data-difficulty="medium">
+              <span class="diff-title">ARCADE PRO</span>
+              <span class="diff-sub">Balanced rallies</span>
+            </button>
+            <button type="button" class="diff-btn" data-difficulty="hard">
+              <span class="diff-title">CYBER ACE</span>
+              <span class="diff-sub">Fast &amp; spinny</span>
+            </button>
+          </div>
+
+          <button id="btn-play" class="primary-btn" type="button">PLAY MATCH</button>
+
+          <p class="menu-meta">First to 11 (win by 2) &bull; Move mouse to control paddle &bull; Best played on desktop or landscape mobile</p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-overlay" class="overlay hidden">
+        <div class="menu-card compact">
+          <h2 class="overlay-title">PAUSED</h2>
+          <div class="overlay-actions">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-pause-menu" class="secondary-btn" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-overlay" class="overlay hidden">
+        <div class="menu-card compact">
+          <p id="gameover-eyebrow" class="eyebrow">MATCH COMPLETE</p>
+          <h2 id="gameover-title" class="overlay-title">YOU WIN</h2>
+          <p id="gameover-score" class="gameover-score">11 — 7</p>
+          <p id="gameover-stats" class="menu-meta">Longest rally: 0 &bull; Difficulty: Arcade Pro</p>
+          <div class="overlay-actions">
+            <button id="btn-rematch" class="primary-btn" type="button">REMATCH</button>
+            <button id="btn-gameover-menu" class="secondary-btn" type="button">CHANGE BOT</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
