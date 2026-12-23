@@ -1,5 +1,5 @@
 /**
- * Procedural Web Audio synthesizer for crisp arcade ping pong sound effects.
+ * Procedural Web Audio synthesizer for crisp ping pong sound effects.
  * Zero external audio files required.
  */
 export class SoundEngine {
@@ -32,25 +32,24 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     const power = Math.max(0.25, Math.min(1.2, intensity));
 
-    // Crisp woody/rubber ping pop
+    // Crisp hollow rubber-wood pop
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    const baseFreq = isPlayer ? 360 + power * 180 : 300 + power * 150;
+    const baseFreq = isPlayer ? 390 + power * 180 : 320 + power * 150;
     osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.42, now + 0.065);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.4, now + 0.06);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.22 * power, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    gain.gain.linearRampToValueAtTime(0.22 * power, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.085);
+    osc.stop(now + 0.08);
 
-    // Subtle crisp click transient
-    this.playNoiseBurst(0.025, 2200 + power * 1400, 0.09 * power);
+    this.playNoiseBurst(0.022, 2300 + power * 1400, 0.09 * power);
   }
 
   public playTableBounce(speed = 3.5): void {
@@ -58,26 +57,69 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     const norm = Math.max(0.2, Math.min(1.0, speed / 6));
 
+    // Classic hollow MDF tabletop "tok"
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    const freq = 760 + norm * 280;
+    const freq = 820 + norm * 300;
     osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.042);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.16 * norm, now + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    gain.gain.linearRampToValueAtTime(0.16 * norm, now + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.055);
+    osc.stop(now + 0.052);
+  }
+
+  public playWallBounce(speed = 3.5): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const norm = Math.max(0.25, Math.min(1.0, speed / 6));
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620 + norm * 180, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.052);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18 * norm, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.062);
+
+    this.playNoiseBurst(0.02, 1600, 0.06 * norm);
   }
 
   public playNetHit(isClip = false): void {
     if (this.muted || !this.ctx) return;
     this.playNoiseBurst(isClip ? 0.04 : 0.09, isClip ? 1800 : 750, isClip ? 0.08 : 0.14);
+  }
+
+  public playToss(): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
   }
 
   public playServe(): void {
@@ -87,16 +129,16 @@ export class SoundEngine {
     const gain = this.ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(480, now);
-    osc.frequency.exponentialRampToValueAtTime(720, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.08);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.12, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.13);
+    osc.stop(now + 0.12);
   }
 
   public playPoint(playerWon: boolean): void {

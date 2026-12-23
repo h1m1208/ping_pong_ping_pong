@@ -8,11 +8,14 @@ let game: PingPongGame;
 
 const hud = new HudController({
   onSelectDifficulty: (diff) => game.setDifficulty(diff),
+  onSelectTheme: (theme) => game.setTheme(theme),
   onStartMatch: () => game.startMatch(),
+  onStartPractice: () => game.startPractice(),
   onTogglePause: () => game.togglePause(),
-  onRestart: () => game.startMatch(),
+  onRestart: () => game.restartCurrent(),
   onReturnToMenu: () => game.returnToMenu(),
   onToggleMute: () => game.toggleMute(),
+  onToggleTheme: () => game.toggleTheme(),
 });
 
 game = new PingPongGame(canvas, (snapshot) => hud.render(snapshot));

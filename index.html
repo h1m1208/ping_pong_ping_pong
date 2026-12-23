@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Neon Pong FPS — Arcade Table Tennis</title>
+    <title>Spin Club 3D — First-Person Table Tennis</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -12,8 +12,8 @@
     />
   </head>
   <body>
-    <div id="app">
-      <canvas id="game-canvas" aria-label="Neon Pong 3D court"></canvas>
+    <div id="app" class="theme-realistic">
+      <canvas id="game-canvas" aria-label="3D table tennis court"></canvas>
 
       <!-- Live Match Scoreboard -->
       <header id="scoreboard" class="scoreboard hidden" aria-live="polite">
@@ -35,40 +35,70 @@
         </div>
       </header>
 
+      <!-- Practice Mode Scoreboard -->
+      <header id="practice-scoreboard" class="scoreboard hidden" aria-live="polite">
+        <div class="score-side score-player">
+          <span class="score-label">STREAK</span>
+          <span id="practice-streak-val" class="score-value">0</span>
+        </div>
+
+        <div class="score-center">
+          <div class="rally-badge">SOLO WALL</div>
+          <div id="practice-speed-val" class="difficulty-tag">0 KM/H</div>
+        </div>
+
+        <div class="score-side score-bot">
+          <span id="practice-best-val" class="score-value">0</span>
+          <span class="score-label">BEST</span>
+        </div>
+      </header>
+
       <!-- Quick Action Bar -->
       <div id="hud-controls" class="hud-controls hidden">
+        <button id="btn-theme" class="icon-btn" type="button" title="Switch Visual Style (T)">
+          ARCADE
+        </button>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
           SFX ON
         </button>
         <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc / P)" aria-label="Pause Game">
           PAUSE
         </button>
-        <button id="btn-restart" class="icon-btn" type="button" title="Restart Match (R)" aria-label="Restart Match">
+        <button id="btn-restart" class="icon-btn" type="button" title="Restart (R)" aria-label="Restart">
           RESET
         </button>
       </div>
 
-      <!-- Transient Center Banner (point callouts, serve prompts) -->
+      <!-- Transient Center Banner -->
       <div id="banner" class="banner hidden" aria-live="assertive">
         <div id="banner-main" class="banner-main"></div>
         <div id="banner-sub" class="banner-sub"></div>
       </div>
 
-      <!-- Serve Prompt Pill -->
+      <!-- Pro Serve Toss / Hit Prompt -->
       <div id="serve-prompt" class="serve-prompt hidden">
-        <span>CLICK OR PRESS <kbd>SPACE</kbd> TO SERVE</span>
+        <span id="serve-prompt-text">PRESS <kbd>SPACE</kbd> OR CLICK TO TOSS</span>
       </div>
 
       <!-- Bottom Hints -->
       <div id="controls-hint" class="controls-hint hidden">
-        MOVE: MOUSE / TOUCH &bull; SWING FASTER FOR POWER &amp; SPIN &bull; <kbd>SPACE</kbd> SERVE &bull; <kbd>P</kbd> PAUSE
+        MOVE: MOUSE / TOUCH &bull; <kbd>SPACE</kbd> TOSS THEN SWING &bull; <kbd>T</kbd> STYLE &bull; <kbd>P</kbd> PAUSE
       </div>
 
       <!-- Title / Start Overlay -->
       <section id="menu-overlay" class="overlay">
         <div class="menu-card">
-          <p class="eyebrow">FIRST-PERSON ARCADE TABLE TENNIS</p>
-          <h1 class="title">NEON<span>PONG</span></h1>
+          <p class="eyebrow">FIRST-PERSON TABLE TENNIS</p>
+          <h1 class="title">SPIN<span>CLUB</span></h1>
+
+          <div class="theme-picker" role="radiogroup" aria-label="Visual style">
+            <button type="button" class="theme-btn active" data-theme="realistic">
+              REALISTIC ROOM
+            </button>
+            <button type="button" class="theme-btn" data-theme="arcade">
+              ARCADE NEON
+            </button>
+          </div>
 
           <div class="difficulty-picker" role="radiogroup" aria-label="Select bot difficulty">
             <button type="button" class="diff-btn" data-difficulty="easy">
@@ -76,18 +106,23 @@
               <span class="diff-sub">Relaxed pace</span>
             </button>
             <button type="button" class="diff-btn active" data-difficulty="medium">
-              <span class="diff-title">ARCADE PRO</span>
+              <span class="diff-title">CLUB PRO</span>
               <span class="diff-sub">Balanced rallies</span>
             </button>
             <button type="button" class="diff-btn" data-difficulty="hard">
-              <span class="diff-title">CYBER ACE</span>
+              <span class="diff-title">CHAMPION</span>
               <span class="diff-sub">Fast &amp; spinny</span>
             </button>
           </div>
 
-          <button id="btn-play" class="primary-btn" type="button">PLAY MATCH</button>
+          <div class="menu-actions">
+            <button id="btn-play" class="primary-btn" type="button">PLAY MATCH</button>
+            <button id="btn-practice" class="secondary-btn" type="button">PRACTICE WALL</button>
+          </div>
 
-          <p class="menu-meta">First to 11 (win by 2) &bull; Move mouse to control paddle &bull; Best played on desktop or landscape mobile</p>
+          <p class="menu-meta">
+            First to 11 (win by 2) &bull; Press <kbd>SPACE</kbd> to toss the ball up, then swing to serve!
+          </p>
         </div>
       </section>
 
@@ -108,10 +143,10 @@
           <p id="gameover-eyebrow" class="eyebrow">MATCH COMPLETE</p>
           <h2 id="gameover-title" class="overlay-title">YOU WIN</h2>
           <p id="gameover-score" class="gameover-score">11 — 7</p>
-          <p id="gameover-stats" class="menu-meta">Longest rally: 0 &bull; Difficulty: Arcade Pro</p>
+          <p id="gameover-stats" class="menu-meta">Longest rally: 0 &bull; Opponent: Club Pro</p>
           <div class="overlay-actions">
             <button id="btn-rematch" class="primary-btn" type="button">REMATCH</button>
-            <button id="btn-gameover-menu" class="secondary-btn" type="button">CHANGE BOT</button>
+            <button id="btn-gameover-menu" class="secondary-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>

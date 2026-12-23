@@ -1,22 +1,25 @@
-# Neon Pong FPS
+# Spin Club 3D — First-Person Table Tennis
 
-First-person arcade player-vs-bot ping pong game built with **Vite + TypeScript + Three.js**, ready to deploy directly to **GitHub Pages**.
+First-person browser table tennis game built with **Vite + TypeScript + Three.js**, deployable straight to **GitHub Pages**.
 
-## Features
-- **First-person 3D arcade court** with crisp table lines, translucent mesh net, neon lighting, glowing floor grid, and an animated bot opponent.
-- **Depth-perception cues** designed for browser FPS play: ball drop shadow, expanding bounce rings, speed-colored motion trail, and an incoming target reticle.
-- **Custom sub-stepped physics** (`src/game/physics.ts`) with gravity, air drag, Magnus spin, table bounce friction, net cord clips, and swept paddle collision to prevent tunneling.
-- **3-tier predictive AI bot** (`Rookie`, `Arcade Pro`, `Cyber Ace`) with reaction delay, trajectory prediction, placement variance, and smashes.
-- **Procedural Web Audio SFX** (zero external sound files required).
-- **Table tennis scoring**: first to 11, win by 2, alternating serves every 2 points (1 at deuce).
+## What's Inside
+- **Two Switchable Visual Themes** (`T` key or menu/HUD toggle):
+  - **Realistic Club Room (default):** wood parquet sports floor, matte slate-green club walls with wood wainscoting, overhead LED panels, surround barriers, banner, club table with cross-braced metal legs, wood/red-black rubber paddles, and a spinning star-stamped ball.
+  - **Arcade Neon:** dark synth grid court with glowing paddles, trail, and floating cyber-visor bot head.
+- **Realistic Paddle Lean & Swing:** rackets dynamically lean left/right with arm angle across the table, yaw subtly inward, and snap forward with follow-through on impact.
+- **Pro Serve Toss:** press `Space` (or click) to toss the ball upward into a sweet-spot timing ring, then swing your paddle to strike (or click/`Space` again for a quick hit). Bot serves also feature a real toss animation.
+- **Practice Wall Mode:** folds the far half of the table vertically upright into classic playback position for solo drills, complete with calibrated rebounds, hit speed readout (`KM/H`), current streak, and saved `BEST` streak (`localStorage`).
+- **3-Tier Predictive AI Bot:** `Rookie`, `Club Pro`, and `Champion` with reaction delay, placement strategy, topspin/sidespin, and smashes.
+- **Procedural Web Audio SFX:** synthesized paddle hits, MDF table bounces, wooden wall rebounds, toss whoosh, and net clips (zero external audio files).
 
 ## Controls
-- **Move Mouse / Touch**: Control paddle position and tilt
-- **Swing Faster**: Add power, depth, and spin to your shot
-- **Click / Tap / `Space`**: Serve
-- **`P` / `Esc`**: Pause
-- **`M`**: Mute / unmute SFX
-- **`R`**: Restart match
+- **Move Mouse / Touch:** Control paddle position and left/right arm lean
+- **Swing Faster:** Add power, depth, and spin
+- **`Space` / Click:** Toss ball up on serve, then swing to hit (or tap again to quick-hit)
+- **`T`:** Toggle Realistic Room / Arcade Neon style
+- **`P` / `Esc`:** Pause
+- **`M`:** Mute / unmute SFX
+- **`R`:** Restart current match or practice drill
 
 ## Local Development
 ```bash
@@ -31,26 +34,6 @@ npm run preview
 ```
 
 ## Deploy to GitHub Pages
-1. Push this repository to GitHub (default branch `main`).
-2. Open **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. The included workflow (`.github/workflows/deploy.yml`) automatically builds `dist/` and publishes your game.
-
-`vite.config.ts` uses `base: './'`, so it works cleanly under any repository name without extra path configuration.
-
-## Project Structure
-```text
-src/
-├── main.ts            # App bootstrap
-├── styles.css         # Arcade UI styling
-├── game/
-│   ├── constants.ts   # Table, ball, physics & difficulty tuning
-│   ├── types.ts       # Shared TypeScript interfaces
-│   ├── physics.ts     # Pure sub-stepped physics & trajectory solver
-│   ├── ai.ts          # Predictive opponent AI
-│   ├── audio.ts       # Procedural Web Audio synthesizer
-│   ├── input.ts       # Mouse/touch paddle mapping
-│   ├── scene.ts       # Three.js 3D arena & VFX
-│   └── Game.ts        # Fixed-timestep loop & match rules
-└── ui/
-    └── hud.ts         # Scoreboard & overlay controller
-```
+1. Push to GitHub on branch `main`.
+2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Pushing to `main` runs `.github/workflows/deploy.yml` and publishes `dist/`.

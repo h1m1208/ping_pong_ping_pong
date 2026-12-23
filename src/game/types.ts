@@ -2,9 +2,14 @@ export type Side = 'player' | 'bot';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+export type GameMode = 'match' | 'practice';
+
+export type VisualTheme = 'realistic' | 'arcade';
+
 export type GamePhase =
   | 'menu'
   | 'serve_wait'
+  | 'serve_toss'
   | 'rally'
   | 'point_pause'
   | 'paused'
@@ -28,10 +33,15 @@ export interface PaddleState {
   pos: Vec3;
   vel: Vec3;
   prevPos: Vec3;
-  /** Target Z offset for swing animation / depth push. */
+  /** Forearm pitch (forward/backward angle). */
   tiltX: number;
+  /** Forearm yaw (inward/outward face angle). */
+  tiltY: number;
+  /** Forearm roll (leans handle left/right across the table). */
   tiltZ: number;
   hitFlash: number;
+  /** Brief forward follow-through impulse after striking the ball (0..1). */
+  swingFollow: number;
 }
 
 export interface DifficultyConfig {
@@ -54,13 +64,15 @@ export interface DifficultyConfig {
 }
 
 export interface PhysicsStepEvent {
-  type: 'table_bounce' | 'net_hit' | 'net_clip' | 'paddle_hit';
+  type: 'table_bounce' | 'net_hit' | 'net_clip' | 'paddle_hit' | 'wall_bounce';
   side?: Side;
   pos: Vec3;
   speed: number;
 }
 
 export interface HudSnapshot {
+  mode: GameMode;
+  theme: VisualTheme;
   phase: GamePhase;
   previousPhase: GamePhase;
   difficulty: Difficulty;
@@ -69,6 +81,9 @@ export interface HudSnapshot {
   server: Side;
   rally: number;
   longestRally: number;
+  practiceStreak: number;
+  practiceBest: number;
+  lastHitKmh: number;
   muted: boolean;
   winner: Side | null;
   banner: {

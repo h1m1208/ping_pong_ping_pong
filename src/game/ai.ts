@@ -17,7 +17,7 @@ export interface BotReturnResult {
 }
 
 /**
- * Predictive arcade ping pong bot.
+ * Predictive ping pong bot opponent.
  * Cleanly decoupled from Three.js so it can be upgraded later (e.g., to a neural policy).
  */
 export class BotAI {
@@ -43,7 +43,6 @@ export class BotAI {
     this.lastPredictionBallZ = 0;
   }
 
-  /** Called right after the player hits the ball to give the bot natural reaction delay. */
   public onPlayerHit(): void {
     const cfg = DIFFICULTY_PRESETS[this.difficulty];
     this.reactionTimer = cfg.reactionDelay * (0.8 + Math.random() * 0.45);
@@ -64,19 +63,16 @@ export class BotAI {
     if (ballIncoming && this.reactionTimer <= 0) {
       const pred = predictBallCrossingZ(ball, BOT_Z_BASE, 1.45);
       if (pred) {
-        // Add subtle human-like tracking jitter that narrows as ball approaches
         const distFactor = clamp(Math.abs(ball.pos.z - BOT_Z_BASE) / (TABLE_HALF_L * 2), 0, 1);
         const wobble = Math.sin(this.lastPredictionBallZ * 3.1) * cfg.aimErrorX * 0.15 * distFactor;
         this.targetX = clamp(pred.pos.x + wobble, -BOT_RANGE_X, BOT_RANGE_X);
         this.targetY = clamp(pred.pos.y + 0.01, BOT_MIN_Y, BOT_MAX_Y);
         this.lastPredictionBallZ = ball.pos.z;
       } else {
-        // Follow ball loosely if predicted short/out
         this.targetX = clamp(ball.pos.x, -BOT_RANGE_X, BOT_RANGE_X);
         this.targetY = clamp(Math.max(ball.pos.y, BOT_MIN_Y), BOT_MIN_Y, BOT_MAX_Y);
       }
     } else if (!ballIncoming) {
-      // Drift smoothly back toward ready center position
       this.targetX = lerp(this.targetX, ball.active ? clamp(ball.pos.x * 0.25, -0.35, 0.35) : 0, dt * 3.2);
       this.targetY = lerp(this.targetY, 0.27, dt * 3.0);
     }
@@ -92,26 +88,28 @@ export class BotAI {
       paddle.pos.y += (dy / dist) * step;
     }
 
-    paddle.pos.z = BOT_Z_BASE;
+    paddle.swingFollow = Math.max(0, paddle.swingFollow - dt * 5.2);
+    paddle.pos.z = BOT_Z_BASE + paddle.swingFollow * 0.12;
     paddle.vel.x = (paddle.pos.x - paddle.prevPos.x) / Math.max(dt, 1e-4);
     paddle.vel.y = (paddle.pos.y - paddle.prevPos.y) / Math.max(dt, 1e-4);
     paddle.vel.z = 0;
 
-    // Subtle visual lean matching paddle velocity
-    const targetTiltZ = clamp(-paddle.pos.x * 0.28 - paddle.vel.x * 0.06, -0.55, 0.55);
-    const targetTiltX = clamp(0.18 + paddle.vel.y * 0.08, -0.25, 0.45);
-    paddle.tiltZ = lerp(paddle.tiltZ, targetTiltZ, Math.min(1, dt * 14));
-    paddle.tiltX = lerp(paddle.tiltX, targetTiltX, Math.min(1, dt * 14));
+    // Realistic outward lean mirrored for the bot facing +Z
+    const normX = clamp(paddle.pos.x / TABLE_HALF_W, -1.25, 1.25);
+    const targetTiltZ = clamp(normX * 0.62 + paddle.vel.x * 0.045, -0.92, 0.92);
+    const targetTiltY = clamp(Math.PI + normX * 0.26, Math.PI - 0.42, Math.PI + 0.42);
+    const targetTiltX = clamp(0.2 + paddle.vel.y * 0.065 + paddle.swingFollow * 0.34, -0.28, 0.72);
+
+    const rotSmooth = Math.min(1, dt * 14);
+    paddle.tiltZ = lerp(paddle.tiltZ, targetTiltZ, rotSmooth);
+    paddle.tiltY = lerp(paddle.tiltY, targetTiltY, rotSmooth);
+    paddle.tiltX = lerp(paddle.tiltX, targetTiltX, rotSmooth);
   }
 
-  /**
-   * Computes the bot's return shot aimed onto the player's side of the table.
-   */
   public computeReturnShot(ball: BallState, playerPaddleX: number): BotReturnResult {
     const cfg = DIFFICULTY_PRESETS[this.difficulty];
     const isSmash = ball.pos.y > 0.34 && Math.random() < cfg.smashChance;
 
-    // Aim away from the player on harder difficulties
     const awaySign = playerPaddleX >= 0 ? -1 : 1;
     let aimX: number;
     if (this.difficulty === 'hard') {
@@ -124,7 +122,6 @@ export class BotAI {
     aimX += (Math.random() * 2 - 1) * cfg.aimErrorX;
     aimX = clamp(aimX, -TABLE_HALF_W + 0.14, TABLE_HALF_W - 0.14);
 
-    // Depth on player's side (0.52m - 1.16m past the net)
     const aimZ = isSmash
       ? 0.68 + Math.random() * 0.38
       : 0.56 + Math.random() * (TABLE_HALF_L - 0.72);
@@ -139,7 +136,7 @@ export class BotAI {
     const spinX = cfg.spinAmount * (isSmash ? 1.45 : 0.75 + Math.random() * 0.5);
     const spinY = (Math.random() * 2 - 1) * cfg.spinAmount * 0.35;
 
-    let vel = solveBallisticShot(ball.pos, { x: aimX, y: 0.023, z: aimZ }, flightTime, spinX);
+    let vel = solveBallisticShot(ball.pos, { x: aimX, y: 0.022, z: aimZ }, flightTime, spinX);
     vel = ensureNetClearance(ball.pos, vel, isSmash ? 0.06 : 0.1);
 
     return {
@@ -149,9 +146,6 @@ export class BotAI {
     };
   }
 
-  /**
-   * Clean readable serve from the bot to the player's side.
-   */
   public computeServe(servePos: Vec3): BotReturnResult {
     const cfg = DIFFICULTY_PRESETS[this.difficulty];
     const aimX = (Math.random() * 2 - 1) * (this.difficulty === 'easy' ? 0.25 : 0.42);
@@ -160,7 +154,7 @@ export class BotAI {
     const flightTime = clamp(Math.abs(aimZ - servePos.z) / speed, 0.55, 0.9);
     const spinX = cfg.spinAmount * 0.4;
 
-    let vel = solveBallisticShot(servePos, { x: aimX, y: 0.023, z: aimZ }, flightTime, spinX);
+    let vel = solveBallisticShot(servePos, { x: aimX, y: 0.022, z: aimZ }, flightTime, spinX);
     vel = ensureNetClearance(servePos, vel, 0.13);
 
     return {
