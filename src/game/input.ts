@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   PLAYER_MAX_Y,
   PLAYER_MIN_Y,
@@ -6,7 +7,7 @@ import {
   TABLE_HALF_W,
 } from './constants';
 import { clamp, lerp } from './physics';
-import type { PaddleState } from './types';
+import type { BallState, PaddleState } from './types';
 
 /**
  * Maps mouse & touch pointer coordinates smoothly onto the player's paddle plane
@@ -17,14 +18,20 @@ export class PlayerInput {
   private targetY = 0.28;
   private rawNormX = 0;
   private rawNormY = 0;
+  private readonly pointer = new THREE.Vector2();
+  private readonly pointerWorld = new THREE.Vector3();
+  private readonly paddlePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -PLAYER_Z_BASE);
+  private readonly raycaster = new THREE.Raycaster();
   private readonly element: HTMLElement;
+  private readonly camera: THREE.Camera;
   private readonly onPrimaryAction: () => void;
 
   private readonly handlePointerMoveBound: (e: PointerEvent) => void;
   private readonly handlePointerDownBound: (e: PointerEvent) => void;
 
-  constructor(element: HTMLElement, onPrimaryAction: () => void) {
+  constructor(element: HTMLElement, camera: THREE.Camera, onPrimaryAction: () => void) {
     this.element = element;
+    this.camera = camera;
     this.onPrimaryAction = onPrimaryAction;
 
     this.handlePointerMoveBound = (e: PointerEvent) => this.handlePointerMove(e);
@@ -39,10 +46,12 @@ export class PlayerInput {
     this.element.removeEventListener('pointerdown', this.handlePointerDownBound);
   }
 
-  public updatePaddle(paddle: PaddleState, dt: number): void {
+  public updatePaddle(paddle: PaddleState, ball: BallState, dt: number): void {
     paddle.prevPos.x = paddle.pos.x;
     paddle.prevPos.y = paddle.pos.y;
     paddle.prevPos.z = paddle.pos.z;
+
+    this.updateTarget(paddle.pos.z);
 
     const smoothing = 1 - Math.exp(-26 * dt);
     paddle.pos.x = lerp(paddle.pos.x, this.targetX, smoothing);
@@ -53,7 +62,11 @@ export class PlayerInput {
     // Forward punch on hit follow-through
     paddle.swingFollow = Math.max(0, paddle.swingFollow - dt * 5.6);
     const followZ = paddle.swingFollow * 0.14;
-    paddle.pos.z = lerp(paddle.pos.z, PLAYER_Z_BASE - depthOffset - followZ, smoothing * 0.85);
+    const baseZ = PLAYER_Z_BASE - depthOffset - followZ;
+    const ballDistance = Math.abs(ball.pos.z - baseZ);
+    const autoReach =
+      ball.active && ball.vel.z > 0.4 ? clamp(1 - ballDistance / 1.6, 0, 1) * 0.12 : 0;
+    paddle.pos.z = lerp(paddle.pos.z, baseZ - autoReach, smoothing * 0.85);
 
     const invDt = 1 / Math.max(dt, 1e-4);
     const instantVx = (paddle.pos.x - paddle.prevPos.x) * invDt;
@@ -61,7 +74,7 @@ export class PlayerInput {
 
     paddle.vel.x = lerp(paddle.vel.x, clamp(instantVx, -12, 12), Math.min(1, dt * 18));
     paddle.vel.y = lerp(paddle.vel.y, clamp(instantVy, -12, 12), Math.min(1, dt * 18));
-    paddle.vel.z = 0;
+    paddle.vel.z = (paddle.pos.z - paddle.prevPos.z) * invDt;
 
     // Realistic arm-anchored lean:
     // Moving right -> top of blade leans RIGHT (negative Z rotation), handle angles back toward body.
@@ -89,16 +102,23 @@ export class PlayerInput {
 
     const nx = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
     const ny = clamp(1 - ((e.clientY - rect.top) / rect.height) * 2, -1, 1);
+    this.pointer.set(nx, ny);
     this.rawNormX = nx;
     this.rawNormY = ny;
-
-    this.targetX = clamp(nx * PLAYER_RANGE_X * 1.06, -PLAYER_RANGE_X, PLAYER_RANGE_X);
-    const yNorm = clamp((ny + 0.72) / 1.48, 0, 1);
-    this.targetY = lerp(PLAYER_MIN_Y, PLAYER_MAX_Y, yNorm);
   }
 
   private handlePointerDown(e: PointerEvent): void {
     this.handlePointerMove(e);
     this.onPrimaryAction();
+  }
+
+  private updateTarget(paddleZ: number): void {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.paddlePlane.constant = -paddleZ;
+    const intersection = this.raycaster.ray.intersectPlane(this.paddlePlane, this.pointerWorld);
+    if (!intersection) return;
+
+    this.targetX = clamp(intersection.x, -PLAYER_RANGE_X, PLAYER_RANGE_X);
+    this.targetY = clamp(intersection.y, PLAYER_MIN_Y, PLAYER_MAX_Y);
   }
 }

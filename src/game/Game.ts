@@ -103,7 +103,7 @@ export class PingPongGame {
   private theme: VisualTheme = DEFAULT_THEME;
   private phase: GamePhase = 'menu';
   private previousPhase: GamePhase = 'menu';
-  private difficulty: Difficulty = 'medium';
+  private difficulty: Difficulty = 'easy';
   private playerScore = 0;
   private botScore = 0;
   private server: Side = 'player';
@@ -139,7 +139,7 @@ export class PingPongGame {
   constructor(canvas: HTMLCanvasElement, onHudUpdate: (snapshot: HudSnapshot) => void) {
     this.onHudUpdate = onHudUpdate;
     this.view = new PongScene(canvas);
-    this.input = new PlayerInput(canvas, () => this.handlePrimaryAction());
+    this.input = new PlayerInput(canvas, this.view.camera, () => this.handlePrimaryAction());
     this.ai.setDifficulty(this.difficulty);
     this.view.setTheme(this.theme);
     this.view.setMode(this.mode);
@@ -616,7 +616,7 @@ export class PingPongGame {
       return;
     }
 
-    this.input.updatePaddle(this.playerPaddle, dt);
+    this.input.updatePaddle(this.playerPaddle, this.ball, dt);
     if (this.mode === 'match') {
       this.ai.update(this.ball, this.botPaddle, dt);
     }
@@ -793,7 +793,7 @@ export class PingPongGame {
 
     let incomingTarget = null;
     if (this.phase === 'rally' && this.ball.active && this.ball.vel.z > 0.4) {
-      const pred = predictBallCrossingZ(this.ball, PLAYER_Z_BASE, 1.25, this.mode === 'practice');
+      const pred = predictBallCrossingZ(this.ball, this.playerPaddle.pos.z, 1.25, this.mode === 'practice');
       if (pred) incomingTarget = pred.pos;
     }
 

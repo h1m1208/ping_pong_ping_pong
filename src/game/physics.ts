@@ -245,9 +245,8 @@ export function checkPaddleHit(
   if (side === 'player' && ball.vel.z <= 0.15) return false;
   if (side === 'bot' && ball.vel.z >= -0.15) return false;
 
-  const planeZ = paddle.pos.z;
-  const nearPrev = prevPos.z - planeZ;
-  const nearCurr = ball.pos.z - planeZ;
+  const nearPrev = prevPos.z - paddle.prevPos.z;
+  const nearCurr = ball.pos.z - paddle.pos.z;
 
   const crossedPlane =
     (side === 'player' && nearPrev <= PADDLE_HIT_DEPTH && nearCurr >= -PADDLE_HIT_DEPTH * 0.35) ||
@@ -255,18 +254,20 @@ export function checkPaddleHit(
 
   if (!crossedPlane) return false;
 
-  const dz = ball.pos.z - prevPos.z;
-  const t = Math.abs(dz) > 1e-5 ? clamp((planeZ - prevPos.z) / dz, 0, 1) : 0.5;
+  const relativeDz = nearCurr - nearPrev;
+  const t = Math.abs(relativeDz) > 1e-5 ? clamp(-nearPrev / relativeDz, 0, 1) : 0.5;
   const ix = lerp(prevPos.x, ball.pos.x, t);
   const iy = lerp(prevPos.y, ball.pos.y, t);
 
   const midX = (paddle.prevPos.x + paddle.pos.x) * 0.5;
   const midY = (paddle.prevPos.y + paddle.pos.y) * 0.5;
+  const hitRadiusX = PADDLE_HIT_RADIUS_X * (side === 'player' ? 1.25 : 1);
+  const hitRadiusY = PADDLE_HIT_RADIUS_Y * (side === 'player' ? 1.25 : 1);
 
-  const dx1 = (ix - paddle.pos.x) / PADDLE_HIT_RADIUS_X;
-  const dy1 = (iy - paddle.pos.y) / PADDLE_HIT_RADIUS_Y;
-  const dx2 = (ix - midX) / PADDLE_HIT_RADIUS_X;
-  const dy2 = (iy - midY) / PADDLE_HIT_RADIUS_Y;
+  const dx1 = (ix - paddle.pos.x) / hitRadiusX;
+  const dy1 = (iy - paddle.pos.y) / hitRadiusY;
+  const dx2 = (ix - midX) / hitRadiusX;
+  const dy2 = (iy - midY) / hitRadiusY;
 
   return dx1 * dx1 + dy1 * dy1 <= 1.0 || dx2 * dx2 + dy2 * dy2 <= 1.0;
 }
@@ -275,8 +276,8 @@ export function checkPaddleHit(
  * Generous proximity hit check for the vertical tossed ball during a pro serve.
  */
 export function checkServeTossHit(ball: BallState, paddle: PaddleState): boolean {
-  const dx = (ball.pos.x - paddle.pos.x) / (PADDLE_HIT_RADIUS_X * 1.18);
-  const dy = (ball.pos.y - paddle.pos.y) / (PADDLE_HIT_RADIUS_Y * 1.15);
+  const dx = (ball.pos.x - paddle.pos.x) / (PADDLE_HIT_RADIUS_X * 1.48);
+  const dy = (ball.pos.y - paddle.pos.y) / (PADDLE_HIT_RADIUS_Y * 1.44);
   const dz = Math.abs(ball.pos.z - paddle.pos.z) / 0.24;
   // Require the ball to be clearly in the air above release point so pressing Space doesn't trigger instant hit
   if (ball.vel.y > 1.85) return false;
