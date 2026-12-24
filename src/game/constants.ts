@@ -65,6 +65,7 @@ export const WIN_BY = 2;
 export const SERVES_PER_TURN = 2;
 
 export const PRACTICE_BEST_STORAGE_KEY = 'pingpong_practice_best_v1';
+export const MACHINE_BEST_STORAGE_KEY = 'pingpong_machine_best_v1';
 
 /** Difficulty presets for the predictive bot. */
 export const DIFFICULTY_PRESETS: Record<Difficulty, DifficultyConfig> = {

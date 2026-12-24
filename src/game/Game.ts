@@ -5,6 +5,7 @@ import {
   BOT_Z_BASE,
   DEFAULT_THEME,
   FIXED_DT,
+  MACHINE_BEST_STORAGE_KEY,
   OUT_OF_BOUNDS_X,
   OUT_OF_BOUNDS_Y,
   OUT_OF_BOUNDS_Z,
@@ -67,18 +68,18 @@ function createBall(): BallState {
   };
 }
 
-function loadPracticeBest(): number {
+function loadBestStreak(key: string): number {
   try {
-    const val = Number(localStorage.getItem(PRACTICE_BEST_STORAGE_KEY) || '0');
+    const val = Number(localStorage.getItem(key) || '0');
     return Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
   } catch {
     return 0;
   }
 }
 
-function savePracticeBest(best: number): void {
+function saveBestStreak(key: string, best: number): void {
   try {
-    localStorage.setItem(PRACTICE_BEST_STORAGE_KEY, String(best));
+    localStorage.setItem(key, String(best));
   } catch {
     // Ignore storage errors in restricted contexts.
   }
@@ -86,7 +87,7 @@ function savePracticeBest(best: number): void {
 
 /**
  * Main game orchestrator connecting fixed-timestep physics, AI bot, input, audio,
- * pro serve toss flow, practice wall mode, dual visual themes, and Three.js renderer.
+ * pro serve toss flow, practice drills, dual visual themes, and Three.js renderer.
  */
 export class PingPongGame {
   private readonly view: PongScene;
@@ -110,7 +111,8 @@ export class PingPongGame {
   private rally = 0;
   private longestRally = 0;
   private practiceStreak = 0;
-  private practiceBest = loadPracticeBest();
+  private practiceBest = loadBestStreak(PRACTICE_BEST_STORAGE_KEY);
+  private machineBest = loadBestStreak(MACHINE_BEST_STORAGE_KEY);
   private lastHitKmh = 0;
   private winner: Side | null = null;
   private banner: HudSnapshot['banner'] = null;
@@ -124,6 +126,9 @@ export class PingPongGame {
   private tossTimer = 0;
   private botTossing = false;
   private botTossTimer = 0;
+  private machineX = 0;
+  private machineTargetX = -0.58;
+  private machineBallReturned = false;
 
   // Timers & loop
   private phaseTimer = 0;
@@ -215,9 +220,30 @@ export class PingPongGame {
     this.enterServeWait();
   }
 
+  public startMachinePractice(): void {
+    this.audio.unlock();
+    this.mode = 'machine';
+    this.view.setMode('machine');
+    this.playerScore = 0;
+    this.botScore = 0;
+    this.server = 'player';
+    this.rally = 0;
+    this.practiceStreak = 0;
+    this.lastHitKmh = 0;
+    this.winner = null;
+    this.banner = null;
+    this.machineX = -0.58;
+    this.machineTargetX = 0.58;
+    this.machineBallReturned = false;
+    this.view.resetTrail();
+    this.enterServeWait();
+  }
+
   public restartCurrent(): void {
     if (this.mode === 'practice') {
       this.startPractice();
+    } else if (this.mode === 'machine') {
+      this.startMachinePractice();
     } else {
       this.startMatch();
     }
@@ -261,11 +287,17 @@ export class PingPongGame {
 
   public handlePrimaryAction(): void {
     this.audio.unlock();
-    if (this.phase === 'serve_wait' && this.server === 'player') {
+    if (this.mode !== 'machine' && this.phase === 'serve_wait' && this.server === 'player') {
       this.startPlayerToss();
-    } else if (this.phase === 'serve_toss' && this.ball.vel.y <= 1.85) {
-      // Optional quick-strike shortcut on click/Space if ball is already in the hit window
+    } else if (
+      this.phase === 'serve_toss' &&
+      this.ball.vel.y < -0.05 &&
+      checkServeTossHit(this.ball, this.playerPaddle)
+    ) {
+      // Serve can only be struck after the toss has begun falling.
       this.strikePlayerServe();
+    } else if (this.phase === 'rally') {
+      this.input.triggerSwing();
     }
   }
 
@@ -305,7 +337,8 @@ export class PingPongGame {
 
   private enterServeWait(customBanner?: HudSnapshot['banner']): void {
     this.phase = 'serve_wait';
-    this.phaseTimer = this.mode === 'match' && this.server === 'bot' ? 0.65 : 0;
+    this.phaseTimer =
+      this.mode === 'machine' ? 1.1 : this.mode === 'match' && this.server === 'bot' ? 0.65 : 0;
     this.botTossing = false;
     this.botTossTimer = 0;
     this.tossTimer = 0;
@@ -314,9 +347,13 @@ export class PingPongGame {
     this.bounceCountBot = 0;
     this.wallHitSincePlayerHit = false;
     this.hitCooldown = 0;
+    this.machineBallReturned = false;
     this.ball.active = false;
     this.ball.vel = { x: 0, y: 0, z: 0 };
     this.ball.spin = { x: 0, y: 0, z: 0 };
+    if (this.mode === 'machine') {
+      this.ball.pos = { ...this.view.getBallMachineLaunchPosition() };
+    }
     this.ai.reset();
     this.view.resetTrail();
 
@@ -444,34 +481,78 @@ export class PingPongGame {
     this.emitHud();
   }
 
+  private launchMachineBall(): void {
+    const start = this.view.getBallMachineLaunchPosition();
+    const target = {
+      x: clamp(
+        (Math.random() * 2 - 1) * TABLE_HALF_W * 0.6,
+        -TABLE_HALF_W + 0.1,
+        TABLE_HALF_W - 0.1,
+      ),
+      y: BALL_RADIUS,
+      z: 0.28 + Math.random() * 0.68,
+    };
+    const fastShot = Math.random() < 0.35;
+    const flightTime = fastShot
+      ? 0.5 + Math.random() * 0.12
+      : 0.62 + Math.random() * 0.14;
+    const spinX = (Math.random() * 2 - 1) * 1.2;
+
+    this.ball.pos = { ...start };
+    let vel = solveBallisticShot(start, target, flightTime, spinX);
+    vel = ensureNetClearance(start, vel, 0.09);
+    this.ball.vel = vel;
+    this.ball.spin = { x: spinX, y: (Math.random() * 2 - 1) * 1.8, z: 0 };
+    this.ball.active = true;
+    this.machineBallReturned = false;
+    this.lastHitter = 'bot';
+    this.hitCooldown = 0.08;
+    this.phase = 'rally';
+    this.audio.playPaddleHit(0.5, false);
+    this.view.spawnHitSparks(this.ball.pos, '#00e5ff', 5);
+  }
+
   private handlePlayerReturn(): void {
+    const clickSwing = this.input.consumeClickSwing();
     const swingVx = this.playerPaddle.vel.x;
     const swingVy = this.playerPaddle.vel.y;
     const swingSpeed = Math.hypot(swingVx, swingVy);
-    const powerNorm = clamp(swingSpeed / 6.5, 0, 1);
+    const powerNorm = clamp(swingSpeed / 6.5 + (clickSwing ? 0.35 : 0), 0, 1);
     const isPractice = this.mode === 'practice';
+    const isMachine = this.mode === 'machine';
 
     const normOffset = this.playerPaddle.pos.x / TABLE_HALF_W;
-    const aimX = clamp(
-      -normOffset * 0.16 + swingVx * 0.16 + (Math.random() - 0.5) * 0.04,
-      -TABLE_HALF_W + 0.12,
-      TABLE_HALF_W - 0.12,
-    );
+    const aimX = isMachine
+      ? clamp(this.machineX + (Math.random() - 0.5) * 0.2, -TABLE_HALF_W + 0.12, TABLE_HALF_W - 0.12)
+      : clamp(
+          -normOffset * 0.16 + swingVx * 0.16 + (Math.random() - 0.5) * 0.04,
+          -TABLE_HALF_W + 0.12,
+          TABLE_HALF_W - 0.12,
+        );
 
-    const isSmash = !isPractice && this.ball.pos.y > 0.3 && swingSpeed > 2.2;
+    const isSmash =
+      clickSwing || (!isPractice && !isMachine && this.ball.pos.y > 0.3 && swingSpeed > 2.2);
     const aimZ = isPractice
       ? PRACTICE_WALL_Z
-      : isSmash
-        ? -0.62 - powerNorm * 0.52
-        : -0.58 - powerNorm * 0.56 - Math.random() * 0.14;
+      : isMachine
+        ? -TABLE_HALF_L + 0.12
+        : isSmash
+          ? -0.62 - powerNorm * 0.52
+          : -0.58 - powerNorm * 0.56 - Math.random() * 0.14;
     const aimY = isPractice ? clamp(0.22 + powerNorm * 0.22, 0.2, 0.56) : BALL_RADIUS;
 
     const shotSpeed = isPractice
       ? lerp(3.45, 5.15, powerNorm)
-      : isSmash
-        ? lerp(5.4, 7.1, powerNorm)
-        : lerp(3.85, 5.75, powerNorm);
-    const flightTime = clamp(Math.abs(aimZ - this.ball.pos.z) / shotSpeed, 0.28, 0.85);
+      : isMachine
+        ? lerp(3.8, 5.6, powerNorm)
+        : isSmash
+          ? lerp(5.4, 7.1, powerNorm)
+          : lerp(3.85, 5.75, powerNorm);
+    const flightTime = clamp(
+      Math.abs(aimZ - this.ball.pos.z) / (shotSpeed * (clickSwing ? 1.18 : 1)),
+      0.28,
+      1.1,
+    );
 
     const spinX = -clamp(swingVy * 0.75 + (isSmash ? 4.8 : 2.1), -2.5, 8.5);
     const spinY = clamp(-swingVx * 0.65, -5.0, 5.0);
@@ -484,6 +565,7 @@ export class PingPongGame {
     this.ball.vel = vel;
     this.ball.spin = { x: spinX, y: spinY, z: 0 };
     this.lastHitter = 'player';
+    this.machineBallReturned = isMachine;
     this.bounceCountBot = 0;
     this.bounceCountPlayer = 0;
     this.wallHitSincePlayerHit = false;
@@ -497,11 +579,14 @@ export class PingPongGame {
     this.rally += 1;
     if (this.rally > this.longestRally) this.longestRally = this.rally;
 
-    if (isPractice) {
+    if (this.mode !== 'match') {
       this.practiceStreak += 1;
-      if (this.practiceStreak > this.practiceBest) {
+      if (this.mode === 'machine' && this.practiceStreak > this.machineBest) {
+        this.machineBest = this.practiceStreak;
+        saveBestStreak(MACHINE_BEST_STORAGE_KEY, this.machineBest);
+      } else if (this.mode === 'practice' && this.practiceStreak > this.practiceBest) {
         this.practiceBest = this.practiceStreak;
-        savePracticeBest(this.practiceBest);
+        saveBestStreak(PRACTICE_BEST_STORAGE_KEY, this.practiceBest);
       }
     } else {
       this.ai.onPlayerHit();
@@ -509,7 +594,9 @@ export class PingPongGame {
 
     this.audio.playPaddleHit(0.55 + powerNorm * 0.55, true);
     this.view.spawnHitSparks(this.ball.pos, isSmash ? '#ffd166' : '#ff3b72', isSmash ? 14 : 8);
-    if (isSmash) {
+    if (clickSwing) {
+      this.view.triggerCameraShake(0.035);
+    } else if (isSmash) {
       this.view.triggerCameraShake(0.02);
     }
     this.emitHud();
@@ -538,6 +625,10 @@ export class PingPongGame {
     if (this.phase !== 'rally') return;
     this.ball.active = false;
     this.practiceStreak = 0;
+    if (this.mode === 'machine') {
+      this.enterServeWait();
+      return;
+    }
     this.phase = 'point_pause';
     this.phaseTimer = 0.8;
     this.banner = {
@@ -551,7 +642,7 @@ export class PingPongGame {
 
   private awardPoint(pointWinner: Side, reason: string): void {
     if (this.phase !== 'rally') return;
-    if (this.mode === 'practice') {
+    if (this.mode !== 'match') {
       this.handlePracticeMiss(reason);
       return;
     }
@@ -617,11 +708,27 @@ export class PingPongGame {
     }
 
     this.input.updatePaddle(this.playerPaddle, this.ball, dt);
+    if (this.mode === 'machine') {
+      const step = dt * 0.42;
+      const dx = this.machineTargetX - this.machineX;
+      if (Math.abs(dx) <= step) {
+        this.machineX = this.machineTargetX;
+        this.machineTargetX = -this.machineTargetX;
+      } else {
+        this.machineX += Math.sign(dx) * step;
+      }
+    }
     if (this.mode === 'match') {
       this.ai.update(this.ball, this.botPaddle, dt);
     }
 
     if (this.phase === 'serve_wait') {
+      if (this.mode === 'machine') {
+        this.ball.pos = { ...this.view.getBallMachineLaunchPosition() };
+        this.phaseTimer -= dt;
+        if (this.phaseTimer <= 0) this.launchMachineBall();
+        return;
+      }
       if (this.server === 'player' || this.mode === 'practice') {
         this.ball.pos.x = lerp(this.ball.pos.x, clamp(this.playerPaddle.pos.x * 0.72, -0.58, 0.58), Math.min(1, dt * 16));
         this.ball.pos.y = lerp(this.ball.pos.y, SERVE_TOSS_Y_START + Math.sin(this.elapsedSec * 4.5) * 0.015, Math.min(1, dt * 12));
@@ -694,7 +801,15 @@ export class PingPongGame {
           this.audio.playTableBounce(ev.speed);
           this.view.spawnBounceRing(ev.pos, this.theme === 'arcade' ? (ev.side === 'player' ? '#ff3b72' : '#00e5ff') : undefined);
 
-          if (isPractice) {
+          if (this.mode === 'machine') {
+            if (!this.machineBallReturned && ev.side === 'player') {
+              this.bounceCountPlayer += 1;
+              if (this.bounceCountPlayer >= 2) {
+                this.handlePracticeMiss('DOUBLE BOUNCE');
+                return;
+              }
+            }
+          } else if (isPractice) {
             if (!this.wallHitSincePlayerHit) {
               // Allow a smooth single skip bounce off player's side? Or gentle reset if missed
               this.bounceCountPlayer += 1;
@@ -746,11 +861,12 @@ export class PingPongGame {
           this.handlePlayerReturn();
           break;
         }
-        if (!isPractice && checkPaddleHit(prevPos, this.ball, this.botPaddle, 'bot')) {
+        if (this.mode === 'match' && checkPaddleHit(prevPos, this.ball, this.botPaddle, 'bot')) {
           this.handleBotReturn();
           break;
         }
       }
+
     }
 
     // Out of bounds resolution
@@ -759,7 +875,10 @@ export class PingPongGame {
       Math.abs(this.ball.pos.x) > OUT_OF_BOUNDS_X ||
       Math.abs(this.ball.pos.z) > OUT_OF_BOUNDS_Z
     ) {
-      if (isPractice) {
+      if (this.mode === 'machine') {
+        if (!this.machineBallReturned) this.practiceStreak = 0;
+        this.enterServeWait();
+      } else if (this.mode !== 'match') {
         this.handlePracticeMiss('OUT OF BOUNDS');
       } else if (this.lastHitter === 'player') {
         if (this.bounceCountBot >= 1) {
@@ -805,6 +924,7 @@ export class PingPongGame {
       this.phase,
       frameDt,
       this.elapsedSec,
+      this.machineX,
     );
 
     this.rafId = requestAnimationFrame((t) => this.loop(t));
@@ -823,7 +943,7 @@ export class PingPongGame {
       rally: this.rally,
       longestRally: this.longestRally,
       practiceStreak: this.practiceStreak,
-      practiceBest: this.practiceBest,
+      practiceBest: this.mode === 'machine' ? this.machineBest : this.practiceBest,
       lastHitKmh: this.lastHitKmh,
       muted: this.audio.isMuted(),
       winner: this.winner,

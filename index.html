@@ -43,7 +43,7 @@
         </div>
 
         <div class="score-center">
-          <div class="rally-badge">SOLO WALL</div>
+          <div id="practice-mode-label" class="rally-badge">SOLO WALL</div>
           <div id="practice-speed-val" class="difficulty-tag">0 KM/H</div>
         </div>
 
@@ -82,7 +82,7 @@
 
       <!-- Bottom Hints -->
       <div id="controls-hint" class="controls-hint hidden">
-        MOVE: MOUSE / TOUCH &bull; <kbd>SPACE</kbd> TOSS THEN SWING &bull; <kbd>T</kbd> STYLE &bull; <kbd>P</kbd> PAUSE
+        MOVE: MOUSE / TOUCH &bull; LEFT CLICK TO SWING &bull; <kbd>SPACE</kbd> TOSS &bull; <kbd>T</kbd> STYLE &bull; <kbd>P</kbd> PAUSE
       </div>
 
       <!-- Title / Start Overlay -->
@@ -117,12 +117,28 @@
 
           <div class="menu-actions">
             <button id="btn-play" class="primary-btn" type="button">PLAY MATCH</button>
-            <button id="btn-practice" class="secondary-btn" type="button">PRACTICE WALL</button>
+            <button id="btn-practice" class="secondary-btn" type="button">PRACTICE</button>
           </div>
 
           <p class="menu-meta">
             First to 11 (win by 2) &bull; Press <kbd>SPACE</kbd> to toss the ball up, then swing to serve!
           </p>
+        </div>
+      </section>
+
+      <!-- Practice Mode Picker -->
+      <section id="practice-menu-overlay" class="overlay hidden">
+        <div class="menu-card compact">
+          <p class="eyebrow">PRACTICE MODE</p>
+          <h2 class="overlay-title">CHOOSE YOUR DRILL</h2>
+          <p class="menu-meta">Pick a wall rally or practice returning shots from the ball machine.</p>
+          <div class="overlay-actions">
+            <div class="practice-choice-row">
+              <button id="btn-practice-wall" class="primary-btn" type="button">PRACTICE WALL</button>
+              <button id="btn-practice-machine" class="drill-machine-btn" type="button">BALL MACHINE</button>
+            </div>
+            <button id="btn-practice-back" class="secondary-btn drill-back-btn" type="button">BACK</button>
+          </div>
         </div>
       </section>
 

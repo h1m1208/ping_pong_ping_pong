@@ -2,7 +2,7 @@ export type Side = 'player' | 'bot';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
-export type GameMode = 'match' | 'practice';
+export type GameMode = 'match' | 'practice' | 'machine';
 
 export type VisualTheme = 'realistic' | 'arcade';
 

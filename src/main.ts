@@ -11,6 +11,7 @@ const hud = new HudController({
   onSelectTheme: (theme) => game.setTheme(theme),
   onStartMatch: () => game.startMatch(),
   onStartPractice: () => game.startPractice(),
+  onStartMachinePractice: () => game.startMachinePractice(),
   onTogglePause: () => game.togglePause(),
   onRestart: () => game.restartCurrent(),
   onReturnToMenu: () => game.returnToMenu(),

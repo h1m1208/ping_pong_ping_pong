@@ -18,6 +18,7 @@ export class PlayerInput {
   private targetY = 0.28;
   private rawNormX = 0;
   private rawNormY = 0;
+  private swingTimer = 0;
   private readonly pointer = new THREE.Vector2();
   private readonly pointerWorld = new THREE.Vector3();
   private readonly paddlePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -PLAYER_Z_BASE);
@@ -66,7 +67,17 @@ export class PlayerInput {
     const ballDistance = Math.abs(ball.pos.z - baseZ);
     const autoReach =
       ball.active && ball.vel.z > 0.4 ? clamp(1 - ballDistance / 1.6, 0, 1) * 0.12 : 0;
-    paddle.pos.z = lerp(paddle.pos.z, baseZ - autoReach, smoothing * 0.85);
+    const swingDuration = 0.3;
+    const swingProgress = 1 - this.swingTimer / swingDuration;
+    const swingReachNorm =
+      this.swingTimer > 0
+        ? swingProgress < 0.38
+          ? swingProgress / 0.38
+          : (1 - swingProgress) / 0.62
+        : 0;
+    const clickReach = clamp(swingReachNorm, 0, 1) * 0.24;
+    this.swingTimer = Math.max(0, this.swingTimer - dt);
+    paddle.pos.z = lerp(paddle.pos.z, baseZ - autoReach - clickReach, smoothing * 0.85);
 
     const invDt = 1 / Math.max(dt, 1e-4);
     const instantVx = (paddle.pos.x - paddle.prevPos.x) * invDt;
@@ -96,6 +107,16 @@ export class PlayerInput {
     return { x: this.rawNormX, y: this.rawNormY };
   }
 
+  public triggerSwing(): void {
+    this.swingTimer = 0.3;
+  }
+
+  public consumeClickSwing(): boolean {
+    const didSwing = this.swingTimer > 0;
+    this.swingTimer = 0;
+    return didSwing;
+  }
+
   private handlePointerMove(e: PointerEvent): void {
     const rect = this.element.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
@@ -109,6 +130,7 @@ export class PlayerInput {
 
   private handlePointerDown(e: PointerEvent): void {
     this.handlePointerMove(e);
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.onPrimaryAction();
   }
 

@@ -102,6 +102,8 @@ export class PongScene {
   private readonly arcadeBotHead: THREE.Group;
   private readonly arcadeBotVisorMat: THREE.MeshStandardMaterial;
   private readonly realisticOpponentGroup: THREE.Group;
+  private readonly ballMachine: THREE.Group;
+  private readonly ballMachineMuzzle: THREE.Object3D;
 
   // FX
   private readonly bounceRings: BounceRing[] = [];
@@ -263,6 +265,11 @@ export class PongScene {
     this.arcadeBotHead.position.set(0, 0.44, -TABLE_HALF_L - 0.72);
     this.scene.add(this.arcadeBotHead);
 
+    const machineAssets = this.createBallMachine();
+    this.ballMachine = machineAssets.group;
+    this.ballMachineMuzzle = machineAssets.muzzle;
+    this.scene.add(this.ballMachine);
+
     this.applyTheme(this.theme);
     this.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   }
@@ -275,6 +282,13 @@ export class PongScene {
 
   public setMode(mode: GameMode): void {
     this.mode = mode;
+  }
+
+  public getBallMachineLaunchPosition(): Vec3 {
+    this.ballMachine.updateWorldMatrix(true, true);
+    const world = new THREE.Vector3();
+    this.ballMachineMuzzle.getWorldPosition(world);
+    return { x: world.x, y: world.y, z: world.z };
   }
 
   public resize(width: number, height: number): void {
@@ -367,12 +381,14 @@ export class PongScene {
     phase: GamePhase,
     dt: number,
     timeSec: number,
+    machineX: number,
   ): void {
-    const isPractice = this.mode === 'practice';
+    const isPractice = this.mode !== 'match';
+    const isWallPractice = this.mode === 'practice';
     const isRealistic = this.theme === 'realistic';
 
     // Smoothly fold the far half of the table upright in Practice Mode!
-    const targetFold = isPractice ? 1 : 0;
+    const targetFold = isWallPractice ? 1 : 0;
     this.foldAmount = lerp(this.foldAmount, targetFold, Math.min(1, dt * 6.5));
     // Positive X rotation lifts the -Z half upward (+Y) right around z = -0.04 hinge!
     this.farTablePivot.rotation.x = this.foldAmount * (Math.PI / 2);
@@ -382,6 +398,8 @@ export class PongScene {
     this.botPaddleRig.root.visible = !isPractice;
     this.realisticOpponentGroup.visible = !isPractice && isRealistic;
     this.arcadeBotHead.visible = !isPractice && !isRealistic;
+    this.ballMachine.visible = this.mode === 'machine';
+    this.ballMachine.position.set(machineX, -TABLE_HEIGHT_FROM_FLOOR + 0.02, -TABLE_HALF_L - 0.35);
 
     // Ball position & spin visual rotation
     this.ballMesh.visible = true;
@@ -399,7 +417,7 @@ export class PongScene {
     }
 
     // Drop shadow directly below ball when over table surface
-    const minShadowZ = isPractice ? -0.05 : -TABLE_HALF_L - 0.12;
+    const minShadowZ = isWallPractice ? -0.05 : -TABLE_HALF_L - 0.12;
     const overTable =
       Math.abs(ball.pos.x) <= TABLE_HALF_W + 0.12 &&
       ball.pos.z >= minShadowZ &&
@@ -656,6 +674,64 @@ export class PongScene {
   ): void {
     this.nearTableMesh.material = [side, side, nearTop, side, side, side];
     this.farTableMesh.material = [side, side, farTop, side, side, side];
+  }
+
+  private createBallMachine(): { group: THREE.Group; muzzle: THREE.Object3D } {
+    const machine = new THREE.Group();
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: '#11151b',
+      emissive: '#050607',
+      emissiveIntensity: 0.12,
+      metalness: 0.48,
+      roughness: 0.38,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#30343a',
+      emissive: '#111318',
+      emissiveIntensity: 0.18,
+      metalness: 0.42,
+      roughness: 0.36,
+    });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#11151c', roughness: 0.84 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.1, 0.44), shellMat);
+    base.position.y = 0.12;
+    machine.add(base);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.46, 0.38), shellMat);
+    body.position.y = 0.52;
+    machine.add(body);
+
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.19, 0.018), accentMat);
+    panel.position.set(0, 0.52, 0.21);
+    machine.add(panel);
+
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), accentMat);
+    stand.position.set(0, 0.31, 0.015);
+    machine.add(stand);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.34, 16), shellMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.95, 0.21);
+    machine.add(barrel);
+
+    const muzzle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.082, 0.012, 8, 24),
+      accentMat,
+    );
+    muzzle.position.set(0, 0.95, 0.39);
+    machine.add(muzzle);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.045, 16);
+    for (const x of [-0.25, 0.25]) {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, 0.08, 0);
+      machine.add(wheel);
+    }
+
+    machine.scale.setScalar(0.82);
+    return { group: machine, muzzle };
   }
 
   private syncPaddle(rig: PaddleVisualRig, state: PaddleState, dt: number): void {

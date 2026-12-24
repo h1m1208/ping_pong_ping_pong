@@ -279,8 +279,8 @@ export function checkServeTossHit(ball: BallState, paddle: PaddleState): boolean
   const dx = (ball.pos.x - paddle.pos.x) / (PADDLE_HIT_RADIUS_X * 1.48);
   const dy = (ball.pos.y - paddle.pos.y) / (PADDLE_HIT_RADIUS_Y * 1.44);
   const dz = Math.abs(ball.pos.z - paddle.pos.z) / 0.24;
-  // Require the ball to be clearly in the air above release point so pressing Space doesn't trigger instant hit
-  if (ball.vel.y > 1.85) return false;
+  // A serve hit is only valid after the tossed ball begins descending.
+  if (ball.vel.y >= -0.05) return false;
   return dx * dx + dy * dy <= 1.0 && dz <= 1.0;
 }
 
