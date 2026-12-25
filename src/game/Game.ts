@@ -309,6 +309,9 @@ export class PingPongGame {
       } else if (this.phase === 'serve_toss') {
         e.preventDefault();
         this.handlePrimaryAction();
+      } else if (this.phase === 'rally') {
+        e.preventDefault();
+        this.handlePrimaryAction();
       } else if (this.phase === 'gameover') {
         e.preventDefault();
         this.startMatch();
